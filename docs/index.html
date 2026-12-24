@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C Calculator with Memory &amp; History — Interactive Demo</title>
+  <meta name="description" content="Browser-side simulation of calculator.c featuring arithmetic, power, modulus, memory register, and rolling 10-entry history." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bench: #eceef1;
+      --bench-line: #d4d8df;
+      --ink: #1e2329;
+      --muted: #5a6370;
+      --casing: #24292f;
+      --casing-edge: #181c20;
+      --bezel: #2f363e;
+      --lcd-bg: #d8e2d0;
+      --lcd-border: #9dab92;
+      --lcd-ink: #1b2418;
+      --lcd-dim: #4d5d47;
+      --key-bg: #3a414a;
+      --key-hover: #464e59;
+      --key-text: #f3f5f7;
+      --accent: #c95b2b;
+      --accent-hover: #d86736;
+      --paper: #ffffff;
+      --radius-lg: 18px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+      --font-ui: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 1px 1px, #d8dce3 1px, transparent 0) 0 0 / 22px 22px,
+        var(--bench);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      line-height: 1.5;
+      padding: 28px 18px 48px;
+    }
+
+    .shell {
+      max-width: 1020px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--bench-line);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 3vw, 2.1rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+      max-width: 60ch;
+    }
+
+    .repo-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--bench-line);
+      background: var(--paper);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-link:hover, .btn-link:focus-visible {
+      border-color: var(--ink);
+      background: #f8f9fb;
+      outline: 2px solid transparent;
+    }
+
+    .btn-link.primary {
+      background: var(--casing);
+      color: #ffffff;
+      border-color: var(--casing);
+    }
+
+    .btn-link.primary:hover, .btn-link.primary:focus-visible {
+      background: #353c45;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 820px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Tactile calculator unit */
+    .device {
+      background: var(--casing);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      border: 1px solid var(--casing-edge);
+      box-shadow:
+        0 18px 34px rgba(24, 28, 32, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .device-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: #a9b3be;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #67c27c;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .lcd {
+      background: var(--lcd-bg);
+      border: 2px solid var(--lcd-border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      color: var(--lcd-ink);
+      font-family: var(--font-mono);
+      box-shadow: inset 0 2px 6px rgba(27, 36, 24, 0.16);
+      margin-bottom: 16px;
+      min-height: 118px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .lcd-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--lcd-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lcd-expr {
+      font-size: 0.9rem;
+      color: var(--lcd-dim);
+      margin-top: 6px;
+      min-height: 1.3em;
+      word-break: break-word;
+    }
+
+    .lcd-main {
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-weight: 700;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      word-break: break-word;
+    }
+
+    .lcd-main.is-error {
+      font-size: 1.15rem;
+      color: #7c2410;
+    }
+
+    .inputs-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .field {
+      background: var(--bezel);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      border: 1px solid #3c444f;
+    }
+
+    .field label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #b4bec9;
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    .field:focus-within {
+      border-color: var(--accent);
+    }
+
+    .keypad-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #9ba5b0;
+      margin: 0 0 8px;
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .key {
+      appearance: none;
+      border: 1px solid #22272d;
+      background: var(--key-bg);
+      color: var(--key-text);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-ui);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 2px 0 #1b2026;
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .key:hover {
+      background: var(--key-hover);
+    }
+
+    .key:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 #1b2026;
+    }
+
+    .key:focus-visible {
+      outline: 2px solid #f0a884;
+      outline-offset: 2px;
+    }
+
+    .key .num {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #b4bec9;
+      background: rgba(0, 0, 0, 0.24);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .key.accent {
+      background: var(--accent);
+      border-color: #9c441e;
+    }
+
+    .key.accent:hover {
+      background: var(--accent-hover);
+    }
+
+    .key.accent .num {
+      color: #ffece3;
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .key.util {
+      background: #2f363e;
+      color: #dce2e8;
+    }
+
+    .key.util:hover {
+      background: #3d454f;
+    }
+
+    /* Right column: history tape + source note */
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--bench-line);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--bench-line);
+      background: #f8f9fb;
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .panel-head span {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tape {
+      list-style: none;
+      margin: 0;
+      padding: 10px 18px 14px;
+      min-height: 220px;
+      max-height: 310px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+    }
+
+    .tape-empty {
+      color: var(--muted);
+      padding: 28px 0;
+      text-align: center;
+      font-family: var(--font-ui);
+      font-size: 0.92rem;
+    }
+
+    .tape li {
+      display: grid;
+      grid-template-columns: 32px 1fr auto;
+      gap: 10px;
+      align-items: baseline;
+      padding: 7px 0;
+      border-bottom: 1px dashed #e2e6ec;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tape li:last-child {
+      border-bottom: 0;
+    }
+
+    .tape-idx {
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .tape-op {
+      color: var(--ink);
+    }
+
+    .tape-val {
+      font-weight: 700;
+      color: #1f3b28;
+    }
+
+    .source-box {
+      margin-top: 18px;
+      padding: 16px 18px;
+      background: var(--paper);
+      border: 1px solid var(--bench-line);
+      border-radius: var(--radius-lg);
+    }
+
+    .source-box h3 {
+      margin: 0 0 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .source-box p {
+      margin: 0 0 12px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .source-box pre {
+      margin: 0;
+      padding: 12px 14px;
+      background: #1f242b;
+      color: #e6edf3;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+
+    .console-log {
+      margin-top: 14px;
+      background: #181c20;
+      color: #cfe3c8;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      max-height: 112px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 14px;
+      border-top: 1px solid var(--bench-line);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--ink);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div>
+        <h1>C Calculator with Memory &amp; History</h1>
+        <p class="subtitle">Interactive browser simulation matching the 10-option menu, memory register, and rolling 10-entry history array in <code>calculator.c</code>.</p>
+      </div>
+      <div class="repo-links">
+        <a class="btn-link primary" href="https://github.com/mayursingh24/c-calculator-with-memory-history/blob/main/calculator.c" target="_blank" rel="noopener">View calculator.c</a>
+        <a class="btn-link" href="https://github.com/mayursingh24/c-calculator-with-memory-history" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="device" aria-label="Interactive calculator">
+        <div class="device-top">
+          <span><span class="status-dot" aria-hidden="true"></span>calculator.c runtime model</span>
+          <span>float history[10]</span>
+        </div>
+
+        <div class="lcd" role="status" aria-live="polite">
+          <div class="lcd-meta">
+            <span id="memIndicator">MEM = 0.00</span>
+            <span id="countIndicator">HIST 0/10</span>
+          </div>
+          <div class="lcd-expr" id="lcdExpr">Enter two values and choose an operation.</div>
+          <div class="lcd-main" id="lcdMain">0.00</div>
+        </div>
+
+        <div class="inputs-row">
+          <div class="field">
+            <label for="inputA">First value (a / base / x)</label>
+            <input id="inputA" type="number" step="any" value="12" />
+          </div>
+          <div class="field">
+            <label for="inputB">Second value (b / exp / y)</label>
+            <input id="inputB" type="number" step="any" value="5" />
+          </div>
+        </div>
+
+        <p class="keypad-label">Menu options (matching switch(choice) 1–10):</p>
+        <div class="keypad">
+          <button class="key accent" type="button" data-op="1"><span>Add (a + b)</span><span class="num">1</span></button>
+          <button class="key accent" type="button" data-op="2"><span>Subtract (a - b)</span><span class="num">2</span></button>
+          <button class="key accent" type="button" data-op="3"><span>Multiply (a * b)</span><span class="num">3</span></button>
+          <button class="key accent" type="button" data-op="4"><span>Divide (a / b)</span><span class="num">4</span></button>
+          <button class="key" type="button" data-op="5"><span>Power (x^y)</span><span class="num">5</span></button>
+          <button class="key" type="button" data-op="6"><span>Modulus (%)</span><span class="num">6</span></button>
+          <button class="key util" type="button" data-op="7"><span>Show Memory</span><span class="num">7</span></button>
+          <button class="key util" type="button" data-op="8"><span>Clear Memory</span><span class="num">8</span></button>
+          <button class="key util" type="button" data-op="9"><span>Show History</span><span class="num">9</span></button>
+          <button class="key util" type="button" data-op="10"><span>Reset / Exit</span><span class="num">10</span></button>
+        </div>
+
+        <div class="console-log" id="consoleLog" aria-label="Simulated stdout">===== CALCULATOR =====
+Ready. Pick option 1-10 above.</div>
+      </section>
+
+      <div>
+        <section class="panel" aria-label="History tape">
+          <div class="panel-head">
+            <h2>History Tape</h2>
+            <span id="tapeCount">0 of 10 slots</span>
+          </div>
+          <ul class="tape" id="historyTape">
+            <li class="tape-empty">No calculations recorded yet.</li>
+          </ul>
+        </section>
+
+        <section class="source-box">
+          <h3>Compile &amp; Run Locally</h3>
+          <p>Run the real C program in any terminal with GCC. Memory and history in the demo above match the exact rolling-array logic in <code>calculator.c</code>.</p>
+          <pre><code>git clone https://github.com/mayursingh24/c-calculator-with-memory-history.git
+cd c-calculator-with-memory-history
+gcc calculator.c -o calculator
+./calculator</code></pre>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <span>Built by <a href="https://mayursingh.xyz/" target="_blank" rel="noopener">Mayur Singh</a> — browser simulation of C source code.</span>
+      <span><a href="https://github.com/mayursingh24/c-calculator-with-memory-history/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const inputA = document.getElementById('inputA');
+      const inputB = document.getElementById('inputB');
+      const lcdExpr = document.getElementById('lcdExpr');
+      const lcdMain = document.getElementById('lcdMain');
+      const memIndicator = document.getElementById('memIndicator');
+      const countIndicator = document.getElementById('countIndicator');
+      const tapeCount = document.getElementById('tapeCount');
+      const historyTape = document.getElementById('historyTape');
+      const consoleLog = document.getElementById('consoleLog');
+
+      let memory = 0;
+      let result = 0;
+      const history = [];
+
+      function logLine(text) {
+        const lines = consoleLog.textContent.split('\n');
+        lines.push(text);
+        consoleLog.textContent = lines.slice(-7).join('\n');
+        consoleLog.scrollTop = consoleLog.scrollHeight;
+      }
+
+      function renderMeta() {
+        memIndicator.textContent = 'MEM = ' + memory.toFixed(2);
+        countIndicator.textContent = 'HIST ' + history.length + '/10';
+        tapeCount.textContent = history.length + ' of 10 slots';
+      }
+
+      function renderTape() {
+        if (history.length === 0) {
+          historyTape.innerHTML = '<li class="tape-empty">No calculations recorded yet.</li>';
+          return;
+        }
+        historyTape.innerHTML = history.map((entry, idx) => (
+          '<li>' +
+          '<span class="tape-idx">' + (idx + 1) + ':</span>' +
+          '<span class="tape-op">' + entry.label + '</span>' +
+          '<span class="tape-val">' + entry.value.toFixed(2) + '</span>' +
+          '</li>'
+        )).join('');
+      }
+
+      function pushHistory(label, value) {
+        if (history.length < 10) {
+          history.push({ label, value });
+        } else {
+          history.shift();
+          history.push({ label, value });
+        }
+      }
+
+      function setDisplay(expr, text, isError) {
+        lcdExpr.textContent = expr;
+        lcdMain.textContent = text;
+        lcdMain.classList.toggle('is-error', Boolean(isError));
+      }
+
+      function readNumbers() {
+        const a = parseFloat(inputA.value);
+        const b = parseFloat(inputB.value);
+        if (Number.isNaN(a) || Number.isNaN(b)) {
+          setDisplay('Missing number', 'Enter both values', true);
+          return null;
+        }
+        return { a, b };
+      }
+
+      function handleOp(choice) {
+        let shouldRecord = true;
+        let label = '';
+
+        switch (choice) {
+          case 1: {
+            const vals = readNumbers();
+            if (!vals) return;
+            result = vals.a + vals.b;
+            label = vals.a + ' + ' + vals.b;
+            setDisplay(label, result.toFixed(2), false);
+            logLine('Result = ' + result.toFixed(2));
+            break;
+          }
+          case 2: {
+            const vals = readNumbers();
+            if (!vals) return;
+            result = vals.a - vals.b;
+            label = vals.a + ' - ' + vals.b;
+            setDisplay(label, result.toFixed(2), false);
+            logLine('Result = ' + result.toFixed(2));
+            break;
+          }
+          case 3: {
+            const vals = readNumbers();
+            if (!vals) return;
+            result = vals.a * vals.b;
+            label = vals.a + ' * ' + vals.b;
+            setDisplay(label, result.toFixed(2), false);
+            logLine('Result = ' + result.toFixed(2));
+            break;
+          }
+          case 4: {
+            const vals = readNumbers();
+            if (!vals) return;
+            if (vals.b === 0) {
+              setDisplay(vals.a + ' / 0', 'Error: Division by zero!', true);
+              logLine('Error: Division by zero!');
+              shouldRecord = false;
+            } else {
+              result = vals.a / vals.b;
+              label = vals.a + ' / ' + vals.b;
+              setDisplay(label, result.toFixed(2), false);
+              logLine('Result = ' + result.toFixed(2));
+            }
+            break;
+          }
+          case 5: {
+            const vals = readNumbers();
+            if (!vals) return;
+            const exp = Math.trunc(vals.b);
+            let power = 1;
+            for (let i = 0; i < exp; i++) {
+              power *= vals.a;
+            }
+            result = power;
+            label = vals.a + ' ^ ' + exp;
+            setDisplay(label + ' (int loop)', result.toFixed(2), false);
+            logLine('Result = ' + result.toFixed(2));
+            break;
+          }
+          case 6: {
+            const vals = readNumbers();
+            if (!vals) return;
+            const x = Math.trunc(vals.a);
+            const y = Math.trunc(vals.b);
+            if (y === 0) {
+              setDisplay(x + ' % 0', 'Error: Division by zero!', true);
+              logLine('Error: Division by zero!');
+              shouldRecord = false;
+            } else {
+              result = x % y;
+              label = x + ' % ' + y;
+              setDisplay(label + ' (integers)', String(Math.trunc(result)), false);
+              logLine('Result = ' + Math.trunc(result));
+            }
+            break;
+          }
+          case 7:
+            shouldRecord = false;
+            setDisplay('Memory register', memory.toFixed(2), false);
+            logLine('Stored Memory = ' + memory.toFixed(2));
+            break;
+          case 8:
+            shouldRecord = false;
+            memory = 0;
+            result = 0;
+            setDisplay('Memory cleared', '0.00', false);
+            logLine('Memory Cleared!');
+            break;
+          case 9:
+            shouldRecord = false;
+            if (history.length === 0) {
+              setDisplay('History empty', '0 entries', false);
+              logLine('History: (empty)');
+            } else {
+              setDisplay('Showing ' + history.length + ' stored results', history[history.length - 1].value.toFixed(2), false);
+              logLine('History: ' + history.map((h, i) => (i + 1) + ':' + h.value.toFixed(2)).join('  '));
+            }
+            break;
+          case 10:
+            shouldRecord = false;
+            memory = 0;
+            result = 0;
+            history.length = 0;
+            setDisplay('Session reset (case 10: Exit)', '0.00', false);
+            consoleLog.textContent = 'Exiting...\nSession reset. Ready for next run.';
+            renderTape();
+            renderMeta();
+            return;
+        }
+
+        if (shouldRecord) {
+          memory = result;
+          pushHistory(label, result);
+          renderTape();
+        }
+        renderMeta();
+      }
+
+      document.querySelectorAll('[data-op]').forEach((btn) => {
+        btn.addEventListener('click', () => handleOp(Number(btn.dataset.op)));
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        const map = { '+': 1, '-': 2, '*': 3, '/': 4, '^': 5, '%': 6 };
+        if (map[e.key]) {
+          e.preventDefault();
+          handleOp(map[e.key]);
+        }
+      });
+
+      renderMeta();
+    })();
+  </script>
+</body>
+</html>
